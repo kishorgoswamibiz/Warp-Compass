@@ -119,6 +119,9 @@ The persona-scoped memory view + **ranked open threads**. **Guidance, not a scri
 may reword and deviate. Each thread: `goal`, `why`, `priority`, `suggested_opener`, conditional
 `followups`. On `cold_start: true` (empty brain) there are **no threads** — only generic openers.
 
+Since 1.1.0 a brief may carry `interviewer: "goal_led"`, which runs one session with the goal-based interviewer
+(`pwa/src/runner/goalRunner.ts`). Absent means the usual one.
+
 ## 7. Role registry — `contracts/roles.json` (P15a)
 
 The engagement's **10 canonical roles** plus the conversational synonyms people actually say. Pattern

@@ -52,6 +52,11 @@
       "description": "What this person has ALREADY told us, as flat one-line statements (P17c / WC-26). The counterpart to open_threads: that list is what we still want, this is what we already have. Written deterministically by the brain from the persona's own subgraph — NEVER drafted by a model, because a hallucinated memory is worse than no memory. The runner renders it as a WHAT WE ALREADY KNOW block and is forbidden to ask for any of it cold.",
       "items": { "type": "string" },
       "default": []
+    },
+    "interviewer": {
+      "type": "string",
+      "enum": ["goal_led"],
+      "description": "Added in 1.1.0 (phase 19, section 7b). Optional. 'goal_led' runs ONE session on this brief with the goal-based interviewer; after that session is delivered the phone goes back to the usual one. Absent = the usual interviewer. Set only by `cli send-goals --goal-led`; the planner never writes it."
     }
   }
 }

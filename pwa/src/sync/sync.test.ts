@@ -17,6 +17,7 @@ import {
   slugPart,
   updateIdentity,
 } from "./participant";
+import { goalLedDone, markGoalLedDone } from "./goalLed";
 import type { StorageLike } from "./participant";
 import { answerLogFilename, parseBriefFile } from "./bus";
 
@@ -200,6 +201,16 @@ describe("participant identity", () => {
     // Idempotent: a second push must not move the stamp.
     markIdentitySeeded("2026-07-29T10:00:00.000Z", s);
     expect(getParticipant(s)?.identity_seeded_at).toBe("2026-07-28T10:00:00.000Z");
+  });
+});
+
+describe("one goal-led session per brief", () => {
+  it("remembers only the brief that was delivered", () => {
+    const s = fakeStorage();
+    expect(goalLedDone("s_goals_1", s)).toBe(false);
+    markGoalLedDone("s_goals_1", s);
+    expect(goalLedDone("s_goals_1", s)).toBe(true);
+    expect(goalLedDone("s_goals_2", s)).toBe(false);
   });
 });
 

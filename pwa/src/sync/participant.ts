@@ -80,7 +80,7 @@ function memoryStorage(): StorageLike {
   };
 }
 
-function defaultStorage(): StorageLike {
+export function defaultStorage(): StorageLike {
   return typeof localStorage !== "undefined" ? localStorage : memoryStorage();
 }
 

@@ -20,11 +20,18 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Runner, WorkerLLMProvider, sessionIdAt } from "../runner";
-import type { RunnerClock, SessionBrief } from "../runner";
+import { GoalRunner, WorkerLLMProvider, createInterviewer, sessionIdAt } from "../runner";
+import type { Interviewer, RunnerClock, SessionBrief } from "../runner";
 import { WarpBot, chipsFor, glanceAt, reactToAnswer, useIdleAntics } from "../avatar";
 import type { BotGesture, BotState } from "../avatar";
-import { downloadAnswerLog, markIdentitySeeded, needsIdentitySeed, pushAnswerLog } from "../sync";
+import {
+  downloadAnswerLog,
+  goalLedDone,
+  markGoalLedDone,
+  markIdentitySeeded,
+  needsIdentitySeed,
+  pushAnswerLog,
+} from "../sync";
 import type { Participant } from "../sync";
 import {
   BrowserTTSProvider,
@@ -89,7 +96,7 @@ export function SessionScreen({
   brief?: SessionBrief;
   participant: Participant;
 }) {
-  const runnerRef = useRef<Runner | null>(null);
+  const runnerRef = useRef<Interviewer | null>(null);
   const micRef = useRef<MicRecorder | null>(null);
   const sttRef = useRef(new WorkerSTTProvider());
   const ttsRef = useRef(new WorkerTTSProvider());
@@ -135,7 +142,7 @@ export function SessionScreen({
     // cross-pollinates this session; otherwise we cold-start — but never coldly: the declared
     // identity means the bot greets by name and skips "tell me about your role" (P13 §4).
     const sessionBrief = brief ?? newColdBrief(participant.persona_id);
-    const runner = new Runner(sessionBrief, new WorkerLLMProvider(), clock, {
+    const runner = createInterviewer(sessionBrief, new WorkerLLMProvider(), clock, {
       participantId: participant.participant_id,
       identity: {
         display_name: participant.display_name,
@@ -143,6 +150,7 @@ export function SessionScreen({
         role_titles: participant.role_titles,
       },
       seedIdentity: needsIdentitySeed(),
+      goalLedDone: goalLedDone(sessionBrief.session_id),
     });
     runnerRef.current = runner;
     micRef.current = new MicRecorder();
@@ -342,9 +350,12 @@ export function SessionScreen({
         setSyncState(r.written === false ? "exists" : "pushed");
         // The log that just landed carries the identity entry, so no later session repeats it.
         markIdentitySeeded();
+        // The goal-based interviewer runs one session per brief (phase 19, section 7b).
+        if (brief && runner instanceof GoalRunner && runner.log.answerCount() > 0)
+          markGoalLedDone(brief.session_id);
       })
       .catch(() => setSyncState("failed"));
-  }, [speak, participant]);
+  }, [speak, participant, brief]);
 
   const download = useCallback(() => {
     const runner = runnerRef.current;

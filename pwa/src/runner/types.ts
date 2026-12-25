@@ -67,6 +67,11 @@ export interface SessionBrief {
    * the graph, never by a model: this is a memory, and a hallucinated memory is worse than none.
    */
   known_facts?: string[];
+  /**
+   * Which interviewer runs a session on this brief (contract 1.1.0, phase 19 section 7b). Absent, or
+   * any value but `goal_led`, means today's `Runner`. Set only by `cli send-goals --goal-led`.
+   */
+  interviewer?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

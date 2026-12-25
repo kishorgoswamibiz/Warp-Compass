@@ -221,7 +221,7 @@ describe("answer log contract", () => {
 
     const log = runner.log.build();
     expect(log.entries).toHaveLength(2);
-    expect(log.session_id).toBe("s_seed");
+    expect(log.session_id).toMatch(/^s_\d{8}_\d{6}$/); // its own start time, not the brief's name
     expect(log.participant_id).toBe("persona.A");
     const res = validateAnswerLog(log);
     expect(res.errors).toEqual([]);
@@ -716,5 +716,89 @@ describe("the opener is scaffolding, and the model is told so (P18)", () => {
     // words, not the template's, and the filing tag is still the pinned thread.
     expect(entry.agent_utterance).toBe("What sets an order off for you?");
     expect(entry.thread_id).toBe("t1");
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phase 19: a trial conversation cannot be repeated, so nothing said may be lost.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Fails on the calls named in `failing` (first is 1), otherwise plays the script in order. */
+function flaky(script: LiveDecision[], failing: number[]) {
+  let call = 0;
+  const left = [...script];
+  return {
+    completeJSON: async () => {
+      call += 1;
+      if (failing.includes(call)) throw new Error("network down");
+      return left.shift();
+    },
+  };
+}
+
+describe("an answer is saved before the live model is called (WC-32)", () => {
+  it("keeps the answer when the call fails", async () => {
+    const runner = new Runner(seededBrief(), flaky([OPENING], [2]), clock);
+    const question = await runner.start();
+    await expect(runner.respond("A customer phones in.")).rejects.toThrow("network down");
+
+    const log = runner.log.build();
+    expect(log.entries).toEqual([
+      {
+        thread_id: "t1",
+        kind: "guided",
+        agent_utterance: question,
+        raw_answer: "A customer phones in.",
+        audio_ptr: null,
+        ts: clock.now(),
+      },
+    ]);
+    expect(validateAnswerLog(log).errors).toEqual([]);
+  });
+
+  it("does not log or remember it twice when the person sends it again", async () => {
+    const refusal = decision({ classification: "not_mine", utterance: "Understood." });
+    const runner = new Runner(seededBrief(), flaky([OPENING, refusal], [2]), clock);
+    await runner.start();
+    await expect(runner.respond("That's not my work.")).rejects.toThrow();
+    await runner.respond("That's not my work.");
+
+    const { entries } = runner.log.build();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ classification: "not_mine", thread_id: "t1" });
+    expect(runner.session.transcript).toHaveLength(1);
+  });
+
+  it("keeps both when they say something else instead", async () => {
+    const runner = new Runner(seededBrief(), flaky([OPENING, decision({})], [2]), clock);
+    await runner.start();
+    await expect(runner.respond("First.")).rejects.toThrow();
+    await runner.respond("Second.");
+    expect(runner.log.build().entries.map((e) => e.raw_answer)).toEqual(["First.", "Second."]);
+  });
+
+  it("still logs the same short answer to two different questions", async () => {
+    const script = [OPENING, decision({}), decision({})];
+    const runner = new Runner(seededBrief(), new FakeLLMProvider(script), clock);
+    await runner.start();
+    await runner.respond("Yes.");
+    await runner.respond("Yes.");
+    expect(runner.log.build().entries).toHaveLength(2);
+  });
+
+  it("is already in the log while the assistant is still thinking", async () => {
+    const runner = new Runner(seededBrief(), { completeJSON: () => new Promise(() => {}) }, clock);
+    void runner.respond("Said just before End and save.");
+    expect(runner.log.build().entries).toHaveLength(1);
+  });
+});
+
+describe("a session is named by its own start time (WC-36)", () => {
+  it("gives two conversations on one brief two names", () => {
+    const at = (ts: string) =>
+      new Runner(seededBrief(), new FakeLLMProvider([]), { now: () => ts }).log.build().session_id;
+    const names = [at("2026-06-28T12:00:01.000Z"), at("2026-06-28T12:00:02.000Z")];
+    expect(new Set(names).size).toBe(2);
+    expect(names).not.toContain("s_seed");
   });
 });

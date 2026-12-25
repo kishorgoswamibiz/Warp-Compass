@@ -149,7 +149,7 @@ async function main(): Promise<void> {
   const outPath =
     typeof args.out === "string"
       ? resolve(process.cwd(), args.out)
-      : resolve(REPO_ROOT, "brain", "_bus", brief.persona_id, `${brief.session_id}.json`);
+      : resolve(REPO_ROOT, "brain", "_bus", brief.persona_id, `${log.session_id}.json`);
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify(log, null, 2), "utf-8");
 

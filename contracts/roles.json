@@ -1,6 +1,14 @@
 {
   "$schema_version": "1.0.0",
-  "description": "The engagement's role registry (P15a). Canonical role names for the onboarding multi-select, plus the conversational synonyms people actually say. Aliases are LOAD-BEARING, not cosmetic: `find_by_alias` is an exact, case-insensitive whole-string match, so without them 'the PM' resolves to a NEW Role node, the real Delivery Specialist is never asked, and the handoff thread dead-ends on whoever mentioned them (docs/plan/phase-15-lifecycle-and-alignment.md §4.3). Closed vocabulary for the DROPDOWN ONLY — the extractor must still be free to mint roles nobody self-declares ('End Client'). Aliases must be unique across roles.",
+  "description": "The engagement's role registry (P15a). Canonical role names for the onboarding multi-select, plus the conversational synonyms people actually say. Aliases are LOAD-BEARING, not cosmetic: `find_by_alias` is an exact, case-insensitive whole-string match, so without them 'the PM' resolves to a NEW Role node, the real Delivery Specialist is never asked, and the handoff thread dead-ends on whoever mentioned them (docs/plan/phase-15-lifecycle-and-alignment.md §4.3). Closed vocabulary for the DROPDOWN ONLY — the extractor must still be free to mint roles nobody self-declares ('End Client'). Aliases must be unique across roles. PHASE 19 (ADR #47): the new conversation reader does NOT have that freedom — for it this file is the whole list, a name that is not here is marked 'not recognised' for the analyst, and `outside_parties` is what keeps the client on the map.",
+  "outside_parties_description": "People outside the organisation. Kept apart from `roles` so they never appear in the app's dropdown and are not seeded as roles. No name may appear twice across BOTH lists.",
+  "outside_parties": [
+    {
+      "slug": "outside.client",
+      "canonical_name": "Client",
+      "aliases": ["Customer", "End client"]
+    }
+  ],
   "roles": [
     {
       "slug": "role.business-analysis-specialist",
@@ -10,7 +18,7 @@
     {
       "slug": "role.technical-specialist",
       "canonical_name": "Technical Specialist",
-      "aliases": ["Developer", "Dev", "TS", "Engineer"]
+      "aliases": ["Developer", "Dev", "TS", "Engineer", "Development Team"]
     },
     {
       "slug": "role.solution-architect",
@@ -30,7 +38,7 @@
     {
       "slug": "role.account-management-specialist",
       "canonical_name": "Account Management Specialist",
-      "aliases": ["Account Manager", "AMS", "AM", "Sales"]
+      "aliases": ["Account Manager", "AMS", "AM", "Sales", "Salesperson"]
     },
     {
       "slug": "role.quality-assurance-head",
@@ -40,7 +48,7 @@
     {
       "slug": "role.quality-assurance-specialist",
       "canonical_name": "Quality Assurance Specialist",
-      "aliases": ["QA", "Tester", "QA Engineer", "QAS"]
+      "aliases": ["QA", "Tester", "QA Engineer", "QAS", "QA Team"]
     },
     {
       "slug": "role.finance",

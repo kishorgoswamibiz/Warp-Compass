@@ -11,6 +11,17 @@ import type { AnswerKind, AnswerLog, AnswerLogEntry, Classification } from "./ty
 
 export const ANSWER_LOG_SCHEMA_VERSION = "1.0.0";
 
+/**
+ * A session's name: its own start time, to the second (WC-36). Never the brief's name. Drive keeps
+ * the first file under a name and drops the rest, so two conversations on one brief used to lose
+ * the second one while the app said it was sent.
+ */
+export function sessionIdAt(start: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  const day = `${start.getFullYear()}${two(start.getMonth() + 1)}${two(start.getDate())}`;
+  return `s_${day}_${two(start.getHours())}${two(start.getMinutes())}${two(start.getSeconds())}`;
+}
+
 export class AnswerLogBuilder {
   private readonly entries: AnswerLogEntry[] = [];
   /** Entries the app contributed on the person's behalf (the P13 identity seed), not spoken turns. */
@@ -25,6 +36,8 @@ export class AnswerLogBuilder {
   /**
    * Append one entry. `kind` follows the contract: an answer addressing a thread is `guided`
    * (with `thread_id` set); volunteered narration is `free_narration` (with `thread_id` null).
+   *
+   * Returns the saved entry, so the runner can `complete` it once the live model has read it.
    */
   append(e: {
     raw_answer: string;
@@ -34,7 +47,7 @@ export class AnswerLogBuilder {
     agent_utterance: string | null;
     audio_ptr?: string | null;
     classification?: Classification;
-  }): void {
+  }): AnswerLogEntry {
     const entry: AnswerLogEntry = {
       thread_id: e.thread_id,
       kind: e.kind,
@@ -48,6 +61,20 @@ export class AnswerLogBuilder {
     // encoding of "this entry predates the field", which is what the seeded identity entry is.
     if (e.classification) entry.classification = e.classification;
     this.entries.push(entry);
+    return entry;
+  }
+
+  /**
+   * Add what the live model made of an answer that is already saved (WC-32). The person's words,
+   * the question and the time are never touched.
+   */
+  complete(
+    entry: AnswerLogEntry,
+    e: { kind: AnswerKind; thread_id: string | null; classification: Classification },
+  ): void {
+    entry.kind = e.kind;
+    entry.thread_id = e.thread_id;
+    entry.classification = e.classification;
   }
 
   /**

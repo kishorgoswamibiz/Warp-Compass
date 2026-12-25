@@ -30,7 +30,7 @@ export const ROLE_REGISTRY: readonly RoleEntry[] = [
   {
     slug: "role.technical-specialist",
     canonical_name: "Technical Specialist",
-    aliases: ["Developer", "Dev", "TS", "Engineer"],
+    aliases: ["Developer", "Dev", "TS", "Engineer", "Development Team"],
   },
   {
     slug: "role.solution-architect",
@@ -53,7 +53,7 @@ export const ROLE_REGISTRY: readonly RoleEntry[] = [
   {
     slug: "role.account-management-specialist",
     canonical_name: "Account Management Specialist",
-    aliases: ["Account Manager", "AMS", "AM", "Sales"],
+    aliases: ["Account Manager", "AMS", "AM", "Sales", "Salesperson"],
   },
   {
     slug: "role.quality-assurance-head",
@@ -63,7 +63,7 @@ export const ROLE_REGISTRY: readonly RoleEntry[] = [
   {
     slug: "role.quality-assurance-specialist",
     canonical_name: "Quality Assurance Specialist",
-    aliases: ["QA", "Tester", "QA Engineer", "QAS"],
+    aliases: ["QA", "Tester", "QA Engineer", "QAS", "QA Team"],
   },
   {
     slug: "role.finance",

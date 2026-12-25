@@ -15,7 +15,7 @@
  * conversational (redirect, reconcile, acknowledge, reword) is the model's call.
  */
 
-import { AnswerLogBuilder } from "./answerlog";
+import { AnswerLogBuilder, sessionIdAt } from "./answerlog";
 import {
   buildUserPrompt,
   firstName,
@@ -29,6 +29,7 @@ import { Session } from "./session";
 import { LLMError } from "./types";
 import type {
   ActionKind,
+  AnswerLogEntry,
   Classification,
   Identity,
   LiveDecision,
@@ -93,6 +94,8 @@ export class Runner {
   // Set once THREADS_DONE_UTTERANCE has fired, so a person who keeps talking after "we've covered
   // everything" doesn't hear the same wrap-up line repeated on every subsequent turn.
   private announcedDone = false;
+  // The answer that is saved but not yet read by the live model. Still set after a failed call.
+  private unread: AnswerLogEntry | null = null;
 
   constructor(
     brief: SessionBrief,
@@ -103,7 +106,7 @@ export class Runner {
     this.identity = opts.identity;
     this.session = new Session(brief, opts.identity);
     this.log = new AnswerLogBuilder(
-      brief.session_id,
+      sessionIdAt(new Date(clock.now())), // never `brief.session_id`: briefs repeat (WC-36)
       brief.persona_id,
       opts.participantId ?? brief.persona_id, // prototype: participant maps 1:1 to persona
     );
@@ -194,27 +197,40 @@ export class Runner {
   /**
    * Feed one person answer. Logs it (paired with the question it answered), asks the model for
    * the next move, applies the guard layer, and returns the next utterance.
+   *
+   * The answer is logged BEFORE the model is called (WC-32): a failed call used to lose it while
+   * the screen still showed it. If the call throws, the answer stays in the log and the caller can
+   * send it again; the same words to the same question are then read again, not logged twice.
    */
   async respond(personAnswer: string): Promise<TurnResult> {
     const s = this.session;
     const agentUtterance = s.lastAgentUtterance; // the question this answer responds to
     const threadAtQuestion = s.currentThreadId;
 
-    s.recordTurn(agentUtterance, personAnswer);
+    const again = this.unread?.raw_answer === personAnswer ? this.unread : null;
+    if (!again) s.recordTurn(agentUtterance, personAnswer);
+    const entry =
+      again ??
+      this.log.append({
+        raw_answer: personAnswer,
+        ts: this.clock.now(),
+        kind: agentUtterance ? "guided" : "free_narration",
+        thread_id: threadAtQuestion,
+        agent_utterance: agentUtterance,
+      });
+    this.unread = entry;
 
     const decision = await this.decide(false);
+    this.unread = null;
 
-    // Record the answer. thread_id follows the thread the question addressed unless the person
+    // Complete the saved entry. thread_id follows the thread the question addressed unless the person
     // drifted (tangent → free narration); kind follows whether the agent guided the turn.
     const drifted = decision.classification === "tangent";
     const thread_id = drifted ? null : threadAtQuestion;
     const kind = agentUtterance && !drifted ? "guided" : "free_narration";
-    this.log.append({
-      raw_answer: personAnswer,
-      ts: this.clock.now(),
+    this.log.complete(entry, {
       kind,
       thread_id,
-      agent_utterance: agentUtterance,
       // P17c / WC-25. The classification was already being computed every turn and thrown away;
       // persisting it is what lets a refusal outlive the session. It only bites paired with a
       // `thread_id`, which is why `tangent` — the one classification that nulls the thread — can

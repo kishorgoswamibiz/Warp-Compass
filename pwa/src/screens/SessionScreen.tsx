@@ -20,7 +20,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Runner, WorkerLLMProvider } from "../runner";
+import { Runner, WorkerLLMProvider, sessionIdAt } from "../runner";
 import type { RunnerClock, SessionBrief } from "../runner";
 import { WarpBot, chipsFor, glanceAt, reactToAnswer, useIdleAntics } from "../avatar";
 import type { BotGesture, BotState } from "../avatar";
@@ -65,12 +65,8 @@ const CHIP_STARTERS: Record<string, string> = {
 };
 
 function newColdBrief(personaId: string): SessionBrief {
-  const d = new Date();
-  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(
-    d.getDate(),
-  ).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
   return {
-    session_id: `s_${stamp}`,
+    session_id: sessionIdAt(new Date()),
     persona_id: personaId,
     schema_version: "1.0.0",
     cold_start: true,
@@ -267,9 +263,15 @@ export function SessionScreen({
           if (lastAnswerWasVoice.current && micSupported) void startMic(true);
         });
       } catch (e) {
+        // The runner logged the answer before it called the assistant, so nothing is lost. Putting
+        // the words back in the box makes trying again one tap; the runner will not log them twice.
+        setInput(t);
         setMessages((m) => [
           ...m,
-          { who: "error", text: `Couldn't reach the assistant: ${(e as Error).message}` },
+          {
+            who: "error",
+            text: `Your answer is saved, but I couldn't reach the assistant: ${(e as Error).message}. Tap send to try again.`,
+          },
         ]);
         setStatus("active");
       }
